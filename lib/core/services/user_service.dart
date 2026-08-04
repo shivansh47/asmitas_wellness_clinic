@@ -21,7 +21,6 @@ class UserService {
       'email': email,
       'phoneNumber': phoneNumber,
       'photoUrl': photoUrl,
-      'assignedDietitianId': null,
       'createdAt': FieldValue.serverTimestamp(),
     };
     await _db.collection(_collection).doc(uid).set(data);

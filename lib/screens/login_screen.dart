@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-import 'package:logger/logger.dart';
+
 import 'package:provider/provider.dart';
+
 import 'package:google_fonts/google_fonts.dart';
+
 import 'package:diet_cure/core/providers/auth_provider.dart' as auth;
 import 'package:diet_cure/utils/app_styles.dart';
+import 'package:diet_cure/shared/global.dart';
+
 import 'dart:async';
 
 class LoginScreen extends StatefulWidget {
@@ -296,7 +300,6 @@ class _AuthFormState extends State<_AuthForm> {
 
   Future<void> _submitEmail() async {
     final provider = context.read<auth.AuthProvider>();
-    final logger = Logger();
 
     // Validate inputs
     if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {

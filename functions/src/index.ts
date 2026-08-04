@@ -38,7 +38,7 @@ export const onUserCreated = functions.auth.user().onCreate(async (user) => {
   console.log("Generated ClientID: ${clientID} for ${email}");
 
   const doc: RegisterUserData = {
-    uid,
+    uid: uid,
     email: email ?? "",
     displayName: "",
     role: "client",

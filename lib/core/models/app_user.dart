@@ -9,16 +9,16 @@ class AppUser {
   final String? phoneNumber;
   final String? photoUrl;
   final UserRole role;
-  final String? assignedDietitianId;
+  final String clientID;
 
   AppUser({
     required this.uid,
     required this.displayName,
     required this.role,
+    required this.clientID,
     this.email,
     this.phoneNumber,
     this.photoUrl,
-    this.assignedDietitianId
   });
 
   factory AppUser.fromFirestore(Map<String, dynamic> data, String uid){
@@ -32,7 +32,7 @@ class AppUser {
       email: data['email'],
       phoneNumber: data['phoneNumber'],
       photoUrl: data['photoUrl'],
-      assignedDietitianId: data['assignedDietitianId'],
+      clientID: data['clientID'],
     );
   }
 
@@ -43,7 +43,7 @@ class AppUser {
     'email' : email,
     'phoneNumber' : phoneNumber,
     'photoUrl' : photoUrl,
-    'assignedDietitianId' : assignedDietitianId,
+    'clientID' : clientID,
     'createdAt' : FieldValue.serverTimestamp()
   };
 }

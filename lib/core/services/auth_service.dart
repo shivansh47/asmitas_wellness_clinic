@@ -67,20 +67,6 @@ class AuthService {
     return await _auth.signInWithCredential(credential);
   }
 
-  Future<void> saveUserToFirestore(User user, UserRole role, [String? displayNameOverride,]) async {
-    final appUser = AppUser(
-      uid: user.uid,
-      displayName: displayNameOverride ?? user.displayName ?? '',
-      email: user.email,
-      photoUrl: user.photoURL ?? '',
-      role: role,
-    );
-    await FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .set(appUser.toMap());
-  }
-
   Future<AppUser?> getUserFromFirestore(String uid) async {
     final doc = await FirebaseFirestore.instance
         .collection('users')

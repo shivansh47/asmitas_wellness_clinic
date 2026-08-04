@@ -1,9 +1,13 @@
 import 'package:diet_cure/core/models/app_user.dart';
 import 'package:diet_cure/core/providers/auth_provider.dart';
 import 'package:diet_cure/core/services/user_service.dart';
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:diet_cure/shared/global.dart';
 import 'package:diet_cure/utils/app_styles.dart';
+
+import 'package:flutter/material.dart';
+
+import 'package:google_fonts/google_fonts.dart';
+
 import 'package:provider/provider.dart';
 
 class DietitianScreen extends StatefulWidget {
@@ -47,11 +51,11 @@ class _DietitianScreenState extends State<DietitianScreen> {
   @override
   Widget build(BuildContext context) {
     if(_isLoading){
-      print('the widget is loading.');
+      logger.d('the widget is loading.');
       return const Center(child: Text('Fetching data from the Firestore'));
     }
 
-    print('going into the actual widget');
+    logger.d('going into the actual widget');
     return Scaffold(
       backgroundColor: AppTheme.warmSand,
       appBar: _buildAppBar(),
@@ -80,13 +84,9 @@ class _DietitianScreenState extends State<DietitianScreen> {
       shadowColor: AppTheme.onSurface.withValues(alpha: 0.1),
       title: Row(
         children: [
-          Text(
-            'DietCure',
-            style: GoogleFonts.quicksand(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 22,
-            ),
+          Image(
+            image: const AssetImage('assets/images/lockups/19.png'),
+            height: 80,
           ),
           const SizedBox(width: 48),
           _buildNavTab('Dashboard', false),
@@ -464,7 +464,7 @@ class _DietitianScreenState extends State<DietitianScreen> {
           Expanded(
             flex: 2,
             child: Text(
-              client.uid,
+              client.clientID,
               style: GoogleFonts.robotoMono(
                 fontSize: 14,
                 color: AppTheme.darkAzure.withValues(alpha: 0.6),

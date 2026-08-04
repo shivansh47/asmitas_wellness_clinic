@@ -2,12 +2,14 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'package:diet_cure/core/models/app_user.dart';
 import 'package:diet_cure/core/services/auth_service.dart';
 import 'package:diet_cure/core/services/user_service.dart';
+import 'package:diet_cure/shared/global.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:logger/logger.dart';
 
 enum AuthStatus {initial, loading, authenticated, unauthenticated}
 
@@ -29,8 +31,6 @@ class AuthProvider extends ChangeNotifier{
   bool get isAdmin => _currentUser?.role == UserRole.admin;
   bool get isDietitian => _currentUser?.role == UserRole.dietitian;
   bool get isClient => _currentUser?.role == UserRole.client;
-
-  final _logger = Logger();
 
   AuthProvider() {
     _init();
@@ -71,14 +71,15 @@ class AuthProvider extends ChangeNotifier{
     notifyListeners();
 
     try{
-      _logger.d("Registering user with email in authprovider");
-      await _authService.registerWithEmail(
+      logger.d("Registering user with email in authprovider");
+      final firebaseUser = await _authService.registerWithEmail(
         email: email,
         password: password,
         displayName: displayName,
       );
 
-      final firebaseUser = await _authService.getCurrentAuthUser();
+      
+      logger.d('firebaseUser is null? ${firebaseUser == null} | uid: "${firebaseUser?.uid}"');
       if(firebaseUser == null){
         throw StateError("Auth user is missing immediately after registration");
       }
@@ -97,9 +98,11 @@ class AuthProvider extends ChangeNotifier{
         );
       }
 
+      logger.d("appuser = ${appUser.toString()}");
       if(displayName.isNotEmpty && appUser.displayName != displayName){
+        logger.d('uid befoer update: "${appUser.uid}" | displayName: "${appUser.displayName}" | role: "${appUser.role}"');
         await FirebaseFirestore.instance
-          .collection("users")
+          .collection('users')
           .doc(firebaseUser.uid)
           .update({'displayName': displayName});
         appUser = await _userService.fetchByUid(firebaseUser.uid) ?? appUser;
@@ -111,7 +114,7 @@ class AuthProvider extends ChangeNotifier{
     } catch (e) {
       _status = AuthStatus.unauthenticated;
       _errorMessage = 'Registration failed. Try Again';
-      _logger.d('registerWithEmail failed: $e');
+      logger.d('registerWithEmail failed: $e');
     } finally {
       notifyListeners();
     }
@@ -123,7 +126,7 @@ class AuthProvider extends ChangeNotifier{
     notifyListeners();
 
     try{
-      _logger.d("signing in with email in the authprovider");
+      logger.d("signing in with email in the authprovider");
       final credential = await _authService.signInWithEmail(email, password);
 
       // Manually fetch and set user instead of waiting for stream
@@ -199,21 +202,10 @@ class AuthProvider extends ChangeNotifier{
     notifyListeners();
 
     try{
-      final credential = await _authService.verifyOtp(
+      await _authService.verifyOtp(
         verificationId: _verificationId!, 
         smsCode: smsCode
       );
-      
-      // Check if user exists in Firestore, if not create them as client
-      final user = credential.user;
-      if (user != null) {
-        final existingUser = await _userService.fetchByUid(user.uid);
-        if (existingUser == null) {
-          // Create new user with client role
-          await _authService.saveUserToFirestore(user, UserRole.client);
-        }
-      }
-      // Status will be updated by the auth state listener
     } catch (e){
       _status = AuthStatus.unauthenticated;
       _errorMessage = 'Verification failed. Invalid OTP.';
