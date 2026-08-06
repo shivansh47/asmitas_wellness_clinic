@@ -93,7 +93,7 @@ class AuthService {
       (r) => r.name == currentUserDoc['role'],
     );
 
-    if (currentUserRole != UserRole.admin) {
+    if (currentUserRole != UserRole.dietitian) {
       throw FirebaseAuthException(
         code: 'permission_denied',
         message: 'Only admins can assign roles',

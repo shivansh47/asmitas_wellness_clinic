@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-enum UserRole{admin, dietitian, client, unknown}
+enum UserRole{dietitian, client, unknown}
 
 class AppUser {
   final String uid;

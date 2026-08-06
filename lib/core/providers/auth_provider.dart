@@ -28,7 +28,6 @@ class AuthProvider extends ChangeNotifier{
   String? get errorMessage => _errorMessage;
   String? get verificationId => _verificationId;
 
-  bool get isAdmin => _currentUser?.role == UserRole.admin;
   bool get isDietitian => _currentUser?.role == UserRole.dietitian;
   bool get isClient => _currentUser?.role == UserRole.client;
 

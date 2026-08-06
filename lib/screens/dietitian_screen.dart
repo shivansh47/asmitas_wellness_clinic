@@ -33,9 +33,9 @@ class _DietitianScreenState extends State<DietitianScreen> {
   }
 
   Future<void> _loadClients() async {
-    final clients = await _userService.fetchAllClients();
+    final clientsList = await _userService.fetchClients();
     setState(() {
-      _allClients = clients;
+      _allClients = clientsList.clients;
       _isLoading = false;
     });
   }
@@ -52,7 +52,10 @@ class _DietitianScreenState extends State<DietitianScreen> {
   Widget build(BuildContext context) {
     if(_isLoading){
       logger.d('the widget is loading.');
-      return const Center(child: Text('Fetching data from the Firestore'));
+      return Scaffold(
+        backgroundColor: AppTheme.warmSand,
+        body: Center(child: CircularProgressIndicator(color: AppTheme.primary))
+      );
     }
 
     logger.d('going into the actual widget');

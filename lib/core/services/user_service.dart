@@ -3,9 +3,21 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:diet_cure/core/models/app_user.dart'; 
 
+class ClientsPage {
+  final List<AppUser> clients;
+  final DocumentSnapshot<Map<String, dynamic>>? lastDoc;
+  final bool hasMore;
+  ClientsPage({
+    required this.clients,
+    this.lastDoc,
+    required this.hasMore
+  });
+}
+
 class UserService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
   final String _collection = 'users';
+  static const int clientPagesSize = 25;
 
   Future<void> registerClient({
     required String uid,
@@ -84,9 +96,46 @@ class UserService {
     return query.docs.map((doc) => AppUser.fromFirestore(doc.data(), doc.id)).toList();
   }
 
-  Future<List<AppUser>> fetchAllClients() async{
-    final query = await _db.collection(_collection).where('role', isEqualTo: UserRole.client.name).get();
-    return query.docs.map((doc) => AppUser.fromFirestore(doc.data(), doc.id)).toList();
+  Future<ClientsPage> fetchClients({
+    DocumentSnapshot? startAfter,
+    String searchQuery = ''
+  }) async {
+    final Query<Map<String, dynamic>> query;
+
+    if(startAfter != null){
+      query = _db
+        .collection(_collection)
+        .where('role', isEqualTo: UserRole.client.name)
+        .orderBy('createdAt', descending: true)
+        .startAfterDocument(startAfter)
+        .limit(clientPagesSize);
+    } else {
+      query = _db
+        .collection(_collection)
+        .where('role', isEqualTo: UserRole.client.name)
+        .orderBy('createdAt', descending: true)
+        .limit(clientPagesSize);
+    }
+
+    final snap = await query.get();
+    final docs = snap.docs;
+
+    var users = docs.map((d) => AppUser.fromFirestore(d.data(), d.id)).toList();
+
+    if(searchQuery.trim().isNotEmpty) {
+      final q = searchQuery.trim().toLowerCase();
+      users = users.where((u) {
+        return u.displayName.toLowerCase().contains(q) ||
+        u.clientID.toLowerCase().contains(q) ||
+        u.uid.toLowerCase().contains(q);
+      }).toList();
+    }
+
+    return ClientsPage(
+      clients: users, 
+      lastDoc: docs.isEmpty ? null : docs.last,
+      hasMore: docs.length == clientPagesSize
+    );
   }
 
   Stream<AppUser?> streamUser(String uid){
