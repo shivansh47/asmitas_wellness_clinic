@@ -18,11 +18,14 @@ class DietitianScreen extends StatefulWidget {
 }
 
 class _DietitianScreenState extends State<DietitianScreen> {
+  final UserService _userService = UserService(); 
+  
   String _searchQuery = '';
   String _selectedFilter = 'All Clients';
-  final int _currentPage = 1;
-  final int _totalClients = 124;
-  final UserService _userService = UserService();
+  int _currentPage = 0;
+  int _totalClients = 0;
+  int _numberOfPages = 0;
+  final int _clientBatchSize = 25;
   List<AppUser> _allClients = [];
   bool _isLoading = true;
 
@@ -32,18 +35,26 @@ class _DietitianScreenState extends State<DietitianScreen> {
     _loadClients();
   }
 
-  Future<void> _loadClients() async {
+  Future<void> _loadClients() async { 
     final clientsList = await _userService.fetchClients();
     setState(() {
       _allClients = clientsList.clients;
       _isLoading = false;
     });
+    try {
+      final count = await _userService.getClientCount();
+      final batchSize = await (_userService.getClientCount())/_clientBatchSize;
+      if(mounted) setState(() => _totalClients = count);
+      if(mounted) setState(() => _numberOfPages = batchSize.ceil());
+    } catch (e) {
+      logger.d('Failed to fetch the client count: $e');
+    }
   }
 
   List<AppUser> get _filteredClients {
     return _allClients.where((client) {
       final nameMatches = client.displayName.toString().toLowerCase().contains(_searchQuery.toLowerCase());
-      final idMatches = client.uid.toString().toLowerCase().contains(_searchQuery.toLowerCase());
+      final idMatches = client.clientID.toString().toLowerCase().contains(_searchQuery.toLowerCase());
       return nameMatches || idMatches;
     }).toList();
   }
@@ -419,7 +430,7 @@ class _DietitianScreenState extends State<DietitianScreen> {
                       splashRadius: 20,
                     ),
                     Text(
-                      '$_currentPage',
+                      '$_numberOfPages',
                       style: GoogleFonts.roboto(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,

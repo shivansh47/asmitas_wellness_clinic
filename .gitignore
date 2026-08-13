@@ -48,3 +48,16 @@ node_modules/
 lib/firebase/
 ui_images
 windows\google_client_secret.json
+
+# Dev-only tooling (test seeders, manual scripts)
+tools/
+
+# Local secrets / env
+.env
+.env.*
+
+# Personal LLM config (local Ollama)
+Modelfile
+
+# Stray editor artifact
+~/

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:diet_cure/core/models/app_user.dart'; 
+import 'package:diet_cure/core/models/app_user.dart';
 
 class ClientsPage {
   final List<AppUser> clients;
@@ -136,6 +136,15 @@ class UserService {
       lastDoc: docs.isEmpty ? null : docs.last,
       hasMore: docs.length == clientPagesSize
     );
+  }
+
+  Future<int> getClientCount() async {
+    try {
+      final snapshot = await FirebaseFirestore.instance.collection(_collection).where('role', isEqualTo: UserRole.client.name).count().get();
+      return snapshot.count as int;
+    } catch (e) {
+      throw Exception('Error fetching count: $e');
+    }
   }
 
   Stream<AppUser?> streamUser(String uid){
