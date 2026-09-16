@@ -85,7 +85,7 @@ class AuthProvider extends ChangeNotifier{
 
       AppUser? appUser;
       for(var i=0; i<20; i++){
-        await Future.delayed(const Duration(milliseconds: 500));
+        await Future.delayed(const Duration(milliseconds: 1000));
         appUser = await _userService.fetchByUid(firebaseUser.uid);
         if(appUser != null) break;
       }
@@ -99,7 +99,7 @@ class AuthProvider extends ChangeNotifier{
 
       logger.d("appuser = ${appUser.toString()}");
       if(displayName.isNotEmpty && appUser.displayName != displayName){
-        logger.d('uid befoer update: "${appUser.uid}" | displayName: "${appUser.displayName}" | role: "${appUser.role}"');
+        logger.d('uid before update: "${appUser.uid}" | displayName: "${appUser.displayName}" | role: "${appUser.role}"');
         await FirebaseFirestore.instance
           .collection('users')
           .doc(firebaseUser.uid)
@@ -150,6 +150,8 @@ class AuthProvider extends ChangeNotifier{
   Future<void> signOut() async {
     try{
       await _authService.signOut();
+      _currentUser = null;
+      _status = AuthStatus.unauthenticated;
     } catch (e) {
       _errorMessage = 'Sign out failed.';
     }

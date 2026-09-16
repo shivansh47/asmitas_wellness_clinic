@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'package:diet_cure/core/models/app_user.dart';
 import 'package:diet_cure/core/providers/auth_provider.dart';
 import 'package:diet_cure/core/services/user_service.dart';
@@ -22,9 +24,17 @@ class _DietitianScreenState extends State<DietitianScreen> {
   
   String _searchQuery = '';
   String _selectedFilter = 'All Clients';
-  int _currentPage = 0;
+  
+  int _currentPageIndex = 0;
+  bool _isLast = false;
+  bool _isFirst = true;
+
+  DocumentSnapshot? _lastDoc;
+  DocumentSnapshot? _firstDoc;
+
   int _totalClients = 0;
   int _numberOfPages = 0;
+  
   final int _clientBatchSize = 25;
   List<AppUser> _allClients = [];
   bool _isLoading = true;
@@ -36,19 +46,95 @@ class _DietitianScreenState extends State<DietitianScreen> {
   }
 
   Future<void> _loadClients() async { 
-    final clientsList = await _userService.fetchClients();
+    final Query query = _userService.db.collection('users').limit(25);
+    final QuerySnapshot snap = await query.get();
+    final List<DocumentSnapshot> docs = snap.docs;
+
+    if (!mounted) return;
     setState(() {
-      _allClients = clientsList.clients;
+      _allClients = docs.map((d) => AppUser.fromSnapshot(d)).toList();
       _isLoading = false;
+
+      _firstDoc = docs.isEmpty ? null : docs.first;
+      _lastDoc = docs.isEmpty ? null : docs.last;
+      _currentPageIndex = 0;
+
+      _isFirst = true;
+      _isLast = _currentPageIndex == _numberOfPages - 1;
     });
     try {
       final count = await _userService.getClientCount();
-      final batchSize = await (_userService.getClientCount())/_clientBatchSize;
-      if(mounted) setState(() => _totalClients = count);
-      if(mounted) setState(() => _numberOfPages = batchSize.ceil());
+      if(!mounted) return;
+      setState(() {
+        _totalClients = count;
+        _numberOfPages = (count / _clientBatchSize).ceil();
+      });
     } catch (e) {
       logger.d('Failed to fetch the client count: $e');
     }
+  }
+
+  Future<void> _nextPage() async {
+    if(_currentPageIndex >= _numberOfPages-1) return;
+    if(_lastDoc == null){
+      logger.d('_lastDoc is null can not go to the next page');
+      return;
+    }
+
+    final Query query = _userService.db.collection('users').startAfterDocument(_lastDoc!).limit(25);
+    final QuerySnapshot snap = await query.get();
+    final List<DocumentSnapshot> docs = snap.docs;
+
+    if(!mounted) return;
+    if(docs.isEmpty){
+      logger.d('The next page returned empty');
+    }
+
+    setState(() {
+      _allClients = docs.map((d) => AppUser.fromSnapshot(d)).toList();
+
+      _firstDoc = docs.isEmpty ? null : docs.first;
+      _lastDoc = docs.isEmpty ? null : docs.last;
+
+      _currentPageIndex++;
+
+      _isFirst = false;
+      _isLast = _currentPageIndex == _numberOfPages - 1;
+    });
+    logger.d('_currentPageIndex = ${_currentPageIndex + 1}');
+  }
+
+  Future<void> _prevPage() async {
+    if(_currentPageIndex <= 0){
+      _isFirst = true;
+      return;
+    } 
+
+    if(_firstDoc == null){
+      logger.d('_firstDoc is null can not go back to previous page');
+    }
+
+    final Query query = _userService.db.collection('users').orderBy(FieldPath.documentId, descending: true).startAfterDocument(_firstDoc!).limit(25);
+    final QuerySnapshot snap = await query.get();
+    final List<DocumentSnapshot> docs = snap.docs.reversed.toList();
+
+    if(!mounted) return;
+    if(docs.isEmpty){
+      logger.d('Previous page returned empty');
+    }
+
+    setState(() {
+      _allClients = docs.map((d) => AppUser.fromSnapshot(d)).toList();
+      
+      _firstDoc = docs.isEmpty ? null : docs.first;
+      _lastDoc = docs.isEmpty ? null : docs.last;
+
+      _currentPageIndex--;
+
+      _isFirst = _currentPageIndex == 0;
+      _isLast = _currentPageIndex == _numberOfPages - 1;
+    });
+    logger.d('_currentPageIndex = ${_currentPageIndex + 1}');
   }
 
   List<AppUser> get _filteredClients {
@@ -426,11 +512,11 @@ class _DietitianScreenState extends State<DietitianScreen> {
                   children: [
                     IconButton(
                       icon: Icon(Icons.chevron_left, color: AppTheme.darkAzure.withValues(alpha: 0.5)),
-                      onPressed: () {},
+                      onPressed: (_isFirst ? null: _prevPage),
                       splashRadius: 20,
                     ),
                     Text(
-                      '$_numberOfPages',
+                      '${_currentPageIndex + 1}',
                       style: GoogleFonts.roboto(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -439,7 +525,7 @@ class _DietitianScreenState extends State<DietitianScreen> {
                     ),
                     IconButton(
                       icon: const Icon(Icons.chevron_right, color: AppTheme.primaryDark),
-                      onPressed: () {},
+                      onPressed: (_isLast ? null : _nextPage),
                       splashRadius: 20,
                     ),
                   ],

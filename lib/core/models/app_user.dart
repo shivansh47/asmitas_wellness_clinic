@@ -4,12 +4,12 @@ enum UserRole{dietitian, client, unknown}
 
 class AppUser {
   final String uid;
+  final String clientID;
   final String displayName;
   final String? email;
   final String? phoneNumber;
   final String? photoUrl;
   final UserRole role;
-  final String clientID;
 
   AppUser({
     required this.uid,
@@ -33,6 +33,22 @@ class AppUser {
       phoneNumber: data['phoneNumber'],
       photoUrl: data['photoUrl'],
       clientID: data['clientID'],
+    );
+  }
+
+  factory AppUser.fromSnapshot(DocumentSnapshot snap){
+    final data = snap.data()! as Map<String, dynamic>;
+    return AppUser(
+      uid: snap.id,
+      displayName: data['displayName'] ?? '',
+      role: UserRole.values.firstWhere(
+        (r) => r.name == data['role'],
+        orElse: () => UserRole.unknown
+      ),
+      email: data['email'],
+      phoneNumber: data['phoneNumber'],
+      photoUrl: data['photoUrl'],
+      clientID: data['clientID']
     );
   }
 

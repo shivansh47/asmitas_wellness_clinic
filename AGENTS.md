@@ -672,3 +672,76 @@ async function generateClientID(): Promise<string> {
     return "AWC" + newNumber.toString().padStart(4, "0");
   });
 ```
+
+PAGEINATION
+Add the factory in AppUser:
+
+class AppUser {
+  final String uid;
+  final String name;
+  final String email;
+  // … other fields …
+
+  AppUser(this.uid, this.name, this.email/*, …*/);
+
+  factory AppUser.fromSnapshot(DocumentSnapshot snap) {
+    return AppUser(
+      snap.get('uid') as String? ??
+          '',
+      snap.get('name') as String? ??
+          '',
+      snap.get('email') as String? ??
+          '',
+      // … pull the rest the same way …
+    );
+  }
+}
+
+class _DietitianScreenState extends State<DietitianScreen> {
+  // Your pagination flags …
+  bool _isFirst = true;
+  bool _isLast = false;
+  DocumentSnapshot? _lastDoc;
+  DocumentSnapshot? _firstDoc;
+
+  // Grab the service (you probably already pass it via constructor/injection)
+  final UserService _userService = Provider.of<UserService>(context);
+
+  // Helper to get the firestore instance from the service
+  FirebaseFirestore get _db => _userService.db;   // <-- expose the db from the service
+
+  // -------------------------------------------------
+  // Example: loading the next page
+  // -------------------------------------------------
+  Future<void> _loadNextPage() async {
+    if (_isLast) return;                     // already at the end
+
+    final Query query = _db
+        .collection('clients')               // <-- your collection name
+        .startAfterDocument(_lastDoc!);       // start after the last loaded doc
+
+    final QuerySnapshot snap = await query.limit(25).get();
+    final List<DocumentSnapshot> docs = snap.docs;
+
+    setState(() {
+      // Append new users (or replace, whichever you need)
+      _allClients.addAll(docs.map((d) => AppUser.fromSnapshot(d)));
+
+      // Update pagination flags
+      _isFirst = false;                     // we are no longer on page 0
+      _isLast = docs.length < 25;           // true if this was the final chunk
+      _lastDoc = docs.isEmpty ? null : docs.last;
+    });
+  }
+
+  // -------------------------------------------------
+  // Wire the forward chevron
+  // -------------------------------------------------
+  Widget _buildForwardChevron() => IconButton(
+        icon: Icon(Icons.chevron_right),
+        onPressed: (_isLast ? null : _loadNextPage),
+        color: _isLast ? Colors.grey : null,
+      );
+
+  // (similar pattern for the back‑chevron and _loadPreviousPage)
+}

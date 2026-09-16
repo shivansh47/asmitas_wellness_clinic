@@ -16,6 +16,8 @@ class ClientsPage {
 
 class UserService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+  FirebaseFirestore get db => _db;
+  
   final String _collection = 'users';
   static const int clientPagesSize = 25;
 
