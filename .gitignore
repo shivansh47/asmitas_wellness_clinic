@@ -47,6 +47,7 @@ app.*.map.json
 node_modules/
 lib/firebase/
 ui_images
+diet_plans_raw_data
 windows\google_client_secret.json
 
 # Dev-only tooling (test seeders, manual scripts)

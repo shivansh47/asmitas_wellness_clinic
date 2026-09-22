@@ -1,9 +1,11 @@
+import 'package:diet_cure/core/models/app_user.dart';
 import 'package:diet_cure/core/services/auth_service.dart';
 import 'package:diet_cure/core/services/user_service.dart';
 import 'package:diet_cure/core/services/onboarding_service.dart';
 import 'package:diet_cure/core/providers/auth_provider.dart';
 import 'package:diet_cure/shared/global.dart';
 import 'package:diet_cure/utils/app_styles.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 
 import 'dart:io';
 
@@ -54,6 +56,7 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
   late final TextEditingController _walkDuration;
   String? _exerciseFreq = 'None';
   String? _exerciseType = 'None';
+  bool _isHovered = false;
 
   String? _gender = 'Female';
   String? _dob = '06/14/1984';
@@ -218,7 +221,10 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
   }
 
   Future<void> _pickAndUploadFile() async {
-    PlatformFile? file = await FilePicker.pickFile();
+    PlatformFile? file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'jpeg', 'jpg', 'png']
+    );
 
     if(!mounted || file == null || file.path == null) return;
 
@@ -243,6 +249,56 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
       logger.d('Upload Failed: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Upload failed: $e')),
+      );
+    }
+  }
+
+  Future<void> _pickAndUploadProfilePicture() async {
+    PlatformFile? file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: ['jpg', 'jpeg', 'png']
+    );
+
+    if(!mounted || file == null || file.path == null) return;
+
+    final auth = context.read<AuthProvider>();
+    final uid = auth.currentUser?.uid;
+    final existingPhotoUrl = auth.currentUser?.photoUrl;
+
+    logger.d('Url of the photo: $existingPhotoUrl');
+
+    if(uid == null){
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('User not authenticated')),
+      );
+      return;
+    }
+
+    try {
+      if(existingPhotoUrl != null && existingPhotoUrl.isNotEmpty){
+        try {
+          await FirebaseStorage.instance.refFromURL(existingPhotoUrl).delete();
+        } catch (e) {
+          logger.d('Failed to delete existing profile picture: $e');  
+        }
+      }
+
+      File uploadFile = File(file.path!);
+
+      Reference ref = FirebaseStorage.instance.ref().child('profile_pictures/$uid/${DateTime.now().millisecondsSinceEpoch}.jpg');
+      await ref.putFile(uploadFile);
+      String downloadUrl = await ref.getDownloadURL();
+
+      await UserService().updateUser(uid, {'photoUrl': downloadUrl});
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile Picture Updated !!'))
+      );
+    } catch (e) {
+      logger.d('Upload failed: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Upload failed: $e'))
       );
     }
   }
@@ -498,47 +554,84 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
 
   // --- Profile header (avatar + name + IDs) ---
   Widget _buildProfileHeader() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: _cardDecoration(),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              width: 96,
-              height: 96,
-              color: AppTheme.surfaceContainerLowest,
-              child: const Icon(Icons.person, size: 56, color: AppTheme.darkAzure),
-            ),
-          ),
-          const SizedBox(width: 24),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _fullName.text,
-                  style: GoogleFonts.quicksand(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.onSurface,
+    final auth = context.watch<AuthProvider>();
+    final uid = auth.currentUser?.uid;
+
+    if (uid == null) {
+      logger.d('User is not authenticated');
+    }
+    
+    return StreamBuilder<AppUser?>(
+      stream: UserService().streamUser(uid!), 
+      builder: (context, snapshot){
+        final user = snapshot.data;
+        final photoUrl = user?.photoUrl;
+
+        return Container(
+          padding: const EdgeInsets.all(20),
+          decoration: _cardDecoration(),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              MouseRegion(
+                onEnter: (_) => setState(() => _isHovered = true),
+                onExit: (_) => setState(() => _isHovered = false),
+                child: InkWell(
+                  onTap: _pickAndUploadProfilePicture,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          width: 96,
+                          height: 96,
+                          color: AppTheme.surfaceContainerLowest,
+                          child: photoUrl != null ? Image.network(photoUrl, fit: BoxFit.cover) : const Icon(Icons.person, size: 56, color: AppTheme.darkAzure),
+                        ),
+                      ),
+                      if (_isHovered) 
+                        Positioned.fill(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              color: Colors.black.withValues(alpha: 0.4),
+                              child: const Icon(Icons.edit, color: Colors.white, size: 32),
+                            ),
+                          )
+                        )
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                Row(
+              ),
+              const SizedBox(width: 24),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildHeaderField('CLIENT ID', _clientID),
-                    const SizedBox(width: 32),
-                    _buildHeaderField('ENROLLMENT STATUS', '● Active Protocol', statusColor: AppTheme.primary),
+                    Text(
+                      _fullName.text,
+                      style: GoogleFonts.quicksand(
+                        fontSize: 32,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _buildHeaderField('CLIENT ID', _clientID),
+                        const SizedBox(width: 32),
+                        _buildHeaderField('ENROLLMENT STATUS', '● Active Protocol', statusColor: AppTheme.primary),
+                      ],
+                    ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      }
     );
   }
 
@@ -1032,7 +1125,7 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
                       maxLines: 7,
                       style: GoogleFonts.roboto(fontSize: 15, color: AppTheme.onSurface),
                       decoration: InputDecoration(
-                        hintText: 'Blood Reports or other medical tests...',
+                        hintText: 'Current health issues or medical conditions...',
                         hintStyle: GoogleFonts.roboto(color: AppTheme.darkAzure.withValues(alpha: 0.4)),
                         filled: true,
                         fillColor: AppTheme.surfaceContainer.withValues(alpha: 0.5),
@@ -1275,7 +1368,7 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
                     _fieldLabel('FOOD PREFERENCES'),
                     _textField(_foodPrefs),
                     const SizedBox(height: 16),
-                    _fieldLabel('FOOD EXCLUSIONS'),
+                    _fieldLabel('FOOD EXCLUSIONS / ALLERGIES'),
                     _textField(_foodExclusions),
                   ],
                 ),
