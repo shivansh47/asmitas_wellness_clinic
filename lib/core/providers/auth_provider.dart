@@ -46,7 +46,6 @@ class AuthProvider extends ChangeNotifier{
             final appUser = await _userService.fetchByUid(firebaseUser.uid);
 
             if(appUser == null){
-              await _authService.signOut();
               _currentUser = null;
               _status = AuthStatus.unauthenticated;
               _errorMessage = 'No Account found.';
@@ -128,16 +127,15 @@ class AuthProvider extends ChangeNotifier{
       logger.d("signing in with email in the authprovider");
       final credential = await _authService.signInWithEmail(email, password);
 
-      // Manually fetch and set user instead of waiting for stream
       if (credential.user != null) {
         final appUser = await _userService.fetchByUid(credential.user!.uid);
         if (appUser == null) {
-          await _authService.signOut();
           _status = AuthStatus.unauthenticated;
           _errorMessage = 'No Account found.';
         } else {
           _currentUser = appUser;
-          _status = AuthStatus.authenticated;
+          _status = AuthStatus.authenticated; 
+          _errorMessage = null;
         }
       }
     } catch (e) {

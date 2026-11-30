@@ -1,7 +1,6 @@
 import 'package:diet_cure/core/models/app_user.dart';
 import 'package:diet_cure/core/providers/auth_provider.dart';
 import 'package:diet_cure/screens/client_onboarding_page.dart';
-import 'package:diet_cure/screens/client_screen.dart';
 import 'package:diet_cure/screens/dietitian_screen.dart';
 import 'package:diet_cure/screens/login_screen.dart';
 import 'package:flutter/material.dart';

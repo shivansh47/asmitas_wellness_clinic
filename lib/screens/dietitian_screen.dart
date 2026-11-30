@@ -3,10 +3,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:diet_cure/core/models/app_user.dart';
 import 'package:diet_cure/core/providers/auth_provider.dart';
 import 'package:diet_cure/core/services/user_service.dart';
+import 'package:diet_cure/screens/client_onboarding_page.dart';
 import 'package:diet_cure/shared/global.dart';
 import 'package:diet_cure/utils/app_styles.dart';
+import 'package:diet_cure/utils/app_text.dart';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:google_fonts/google_fonts.dart';
 
@@ -21,6 +24,7 @@ class DietitianScreen extends StatefulWidget {
 
 class _DietitianScreenState extends State<DietitianScreen> {
   final UserService _userService = UserService(); 
+  // bool _isHovered = false;
   
   String _searchQuery = '';
   String _selectedFilter = 'All Clients';
@@ -587,14 +591,19 @@ class _DietitianScreenState extends State<DietitianScreen> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  client.displayName,
+                AppText(
+                  text: client.displayName,
                   style: GoogleFonts.roboto(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.onSurface,
+                    fontSize: 14,
+                    color: AppTheme.darkAzure.withValues(alpha: 0.8)
                   ),
-                ),
+                  hoverFillColor: AppTheme.surfaceContainer.withValues(alpha: 0.8),
+                  hoverTextColor: AppTheme.primary,
+                  fontWeight: FontWeight.w600,
+                  onTap: () {
+                    context.go('/client/${client.uid}');
+                  },
+                )
               ],
             ),
           ),

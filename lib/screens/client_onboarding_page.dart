@@ -1,16 +1,22 @@
 import 'package:diet_cure/core/models/app_user.dart';
-import 'package:diet_cure/core/services/auth_service.dart';
 import 'package:diet_cure/core/services/user_service.dart';
 import 'package:diet_cure/core/services/onboarding_service.dart';
 import 'package:diet_cure/core/providers/auth_provider.dart';
+import 'package:diet_cure/screens/login_screen.dart';
 import 'package:diet_cure/shared/global.dart';
 import 'package:diet_cure/utils/app_styles.dart';
+import 'package:diet_cure/widgets/activity_card.dart';
+import 'package:diet_cure/widgets/dropdown_field.dart';
+import 'package:diet_cure/widgets/editable_stat_tile.dart';
+import 'package:diet_cure/widgets/field_label.dart';
+import 'package:diet_cure/widgets/stat_tile.dart';
+import 'package:diet_cure/widgets/text_field.dart';
+
 import 'package:firebase_storage/firebase_storage.dart';
 
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/widget_previews.dart';
 
 import 'package:google_fonts/google_fonts.dart';
 
@@ -21,30 +27,33 @@ import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
 
 class ClientOnboardingPage extends StatefulWidget {
-  const ClientOnboardingPage({super.key});
+  final String? uid;
+  const ClientOnboardingPage({super.key, this.uid});
 
   @override
   State<ClientOnboardingPage> createState() => _ClientOnboardingPageState();
 }
 
 class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
+  bool _isLoading = true;
   final _formKey = GlobalKey<FormState>();
 
   final OnboardingService _onboardingService = OnboardingService();
   
   // Local controllers — UI only, not wired to backend
   late final String _clientID;
+  late final UserRole _userRole;
   late final TextEditingController _fullName;
   late final TextEditingController _phone;
   late final TextEditingController _email;
   late final TextEditingController _address;
   late final TextEditingController _profession;
+  late final TextEditingController _dob;
   late final TextEditingController _weight;
   late final TextEditingController _maxWeight;
   late final TextEditingController _minWeight;
   late final TextEditingController _plateuWeight;
   late final TextEditingController _height;
-  late final TextEditingController _eatingPrefs;
   late final TextEditingController _lastPeriod;
   late final TextEditingController _medication;
   late final TextEditingController _medicalRecords;
@@ -59,39 +68,85 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
   bool _isHovered = false;
 
   String? _gender = 'Female';
-  String? _dob = '06/14/1984';
   String? _bloodGroup = 'O Positive';
   String? _foodOrientation = 'Vegetarian';
   String? _smoker = 'No';
   String? _drinker = 'Yes';
-  int _activeStep = 0; // 0 Profile Setup, 1 Health History, 2 Consent
 
   @override
   void initState() {
     super.initState();
-    
-    _address       = TextEditingController();
-    _profession    = TextEditingController();
-    _weight        = TextEditingController();
-    _maxWeight     = TextEditingController();
-    _minWeight     = TextEditingController();
-    _plateuWeight  = TextEditingController();
-    _height        = TextEditingController();
-    _eatingPrefs   = TextEditingController();
-    _lastPeriod    = TextEditingController();
-    _medication    = TextEditingController();
-    _medicalRecords = TextEditingController();
-    _smokerFreq    = TextEditingController();
-    _drinkerFreq   = TextEditingController();
-    _foodPrefs     = TextEditingController();
-    _foodExclusions = TextEditingController();
-    _walkDuration  = TextEditingController();
 
-    final client = context.read<AuthProvider>().currentUser;
+    AppUser? client;
+    if(widget.uid != null){
+      _loadExternalUser(widget.uid!);
+    } else {
+      client = context.read<AuthProvider>().currentUser;
+      if(client == null) return;
+      _userRole = client.role;
+      _initializeControllers(client);
+      _isLoading = false;
+    }
+
+    context.read<AuthProvider>().addListener(() {
+      if(!mounted) return;
+      if(context.read<AuthProvider>().currentUser == null){
+        Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (route) => false);
+      }
+    });
+  }
+
+  Future<void> _loadExternalUser(String uid) async {
+    try {
+      final user = await UserService().fetchByUid(uid);
+      if(!mounted) return;
+
+      final auth = context.read<AuthProvider>();
+
+      if(auth.currentUser == null){
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      setState(() {
+        _initializeControllers(user);
+        _userRole = auth.currentUser!.role;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+    }
+  }
+
+  void _initializeControllers(AppUser? client) {
     _clientID      = client?.clientID ?? '';
     _fullName      = TextEditingController(text: client?.displayName ?? '');
-    _phone         = TextEditingController(text: client?.phoneNumber ?? '');
     _email         = TextEditingController(text: client?.email ?? '');
+    _phone         = TextEditingController(text: client?.phoneNumber ?? '');
+    _address       = TextEditingController(text: client?.address ?? '');
+    _profession    = TextEditingController(text: client?.profession ?? '');
+    _dob           = TextEditingController(text: client?.dob ?? '');
+
+    _height        = TextEditingController(text: client?.healthInfo?['height'] ?? '');
+    
+    _weight        = TextEditingController(text: client?.healthInfo?['weight'] ?? '');
+    _maxWeight     = TextEditingController(text: client?.dietaryInfo?['maxWeight'] ?? '');
+    _minWeight     = TextEditingController(text: client?.dietaryInfo?['minWeight'] ?? '');
+    _plateuWeight  = TextEditingController(text: client?.dietaryInfo?['plateuWeight'] ?? '');
+    
+    _lastPeriod    = TextEditingController(text: client?.healthInfo?['lastPeriodDate'] ?? '');
+    
+    _medication    = TextEditingController(text: client?.healthInfo?['medication'] ?? '');
+    _medicalRecords = TextEditingController(text: client?.healthInfo?['medicalRecords'] ?? '');
+    
+    _smokerFreq    = TextEditingController(text: client?.healthInfo?['smokerFrequency'] ?? '');
+    _drinkerFreq   = TextEditingController(text: client?.healthInfo?['drinkerFrequency'] ?? '');
+    
+    _foodPrefs     = TextEditingController(text: client?.dietaryInfo?['foodPreferences'] ?? '');
+    _foodExclusions = TextEditingController(text: client?.dietaryInfo?['foodExclusions'] ?? '');
+    
+    _walkDuration  = TextEditingController(text: client?.healthInfo?['walkDuration'] ?? '');
 
     _weight.addListener(_onVitalsChanged);
     _height.addListener(_onVitalsChanged);
@@ -104,12 +159,12 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
     _email.dispose();
     _address.dispose();
     _profession.dispose();
+    _dob.dispose();
     _weight.dispose();
     _maxWeight.dispose();
     _minWeight.dispose();
     _plateuWeight.dispose();
     _height.dispose();
-    _eatingPrefs.dispose();
     _lastPeriod.dispose();
     _medication.dispose();
     _medicalRecords.dispose();
@@ -154,8 +209,9 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
     ); 
 
     if(picked != null){
+      String dobFormatted = DateFormat('dd/MM/yyyy').format(picked);
       setState(() {
-        _dob = DateFormat('dd/MM/yyyy').format(picked);
+        _dob.text = dobFormatted;
       });
     }
   }
@@ -306,11 +362,12 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    if(auth.status != AuthStatus.authenticated || auth.currentUser == null){
+    if(auth.status != AuthStatus.authenticated || auth.currentUser == null || _isLoading){
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       );
     }
+    logger.d('User Role = ${auth.currentUser?.role}');
     return Scaffold(
       backgroundColor: AppTheme.warmSand,
       appBar: _buildAppBar(),
@@ -321,7 +378,6 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildStepRail(),
               Expanded(
                 flex: 5,
                 child: Column(
@@ -350,11 +406,14 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
       shadowColor: AppTheme.onSurface.withValues(alpha: 0.1),
       title: Row(
         children: [
-          Image(
-            image: const AssetImage('assets/images/lockups/19.png'),
-            height: 80,
+          Padding(
+            padding: const EdgeInsets.only(left: 16),
+            child: Image(
+              image: const AssetImage('assets/images/lockups/19.png'),
+              height: 90,
+            )
           ),
-          const SizedBox(width: 48),
+          const SizedBox(width: 45),
           _buildNavTab('Dashboard', false),
           _buildNavTab('Clients', true),
           _buildNavTab('Meal Plans', false),
@@ -467,89 +526,6 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
         ],
       ),
     );
-  }
-
-  // --- Left rail step nav ---
-  Widget _buildStepRail() {
-    final steps = const [
-      ('Profile Setup', Icons.tune),
-      ('Health History', Icons.medical_services_outlined),
-      ('Consent', Icons.verified_user_outlined),
-    ];
-    return SizedBox(
-      width: 220,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 16, right: 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Onboarding',
-              style: GoogleFonts.quicksand(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Step ${_activeStep + 1} of ${steps.length}',
-              style: GoogleFonts.roboto(
-                fontSize: 14,
-                color: AppTheme.darkAzure.withValues(alpha: 0.7),
-              ),
-            ),
-            const SizedBox(height: 24),
-            for (int i = 0; i < steps.length; i++) ...[
-              _buildStepItem(steps[i].$1, steps[i].$2, i == _activeStep),
-              if (i < steps.length - 1) const SizedBox(height: 8),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStepItem(String label, IconData icon, bool isActive) {
-    return InkWell(
-      onTap: () => setState(() => _activeStep = stepsIndex(label)),
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
-            Icon(icon,
-                size: 20,
-                color: isActive
-                    ? AppTheme.primary
-                    : AppTheme.darkAzure.withValues(alpha: 0.5)),
-            const SizedBox(width: 12),
-            Text(
-              label,
-              style: GoogleFonts.quicksand(
-                fontSize: 14,
-                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                color: isActive
-                    ? AppTheme.primary
-                    : AppTheme.darkAzure.withValues(alpha: 0.6),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  int stepsIndex(String label) {
-    switch (label) {
-      case 'Profile Setup':
-        return 0;
-      case 'Health History':
-        return 1;
-      case 'Consent':
-        return 2;
-    }
-    return 0;
   }
 
   // --- Profile header (avatar + name + IDs) ---
@@ -713,96 +689,6 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
     );
   }
 
-  // --- Field helpers ---
-  Widget _fieldLabel(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        text,
-        style: GoogleFonts.roboto(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.5,
-          color: AppTheme.onSurface.withValues(alpha: 0.6),
-        ),
-      ),
-    );
-  }
-
-  Widget _textField(TextEditingController controller, {
-      String? hint, 
-      TextInputType? type,
-      bool enabled = true
-    }) {
-    return TextField(
-      controller: controller,
-      enabled: enabled,
-      keyboardType: type,
-      style: GoogleFonts.roboto(
-        fontSize: 15, 
-        color: enabled ? AppTheme.onSurface : AppTheme.onSurface.withValues(alpha: 0.4)
-      ),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: GoogleFonts.roboto(color: AppTheme.darkAzure.withValues(alpha: 0.4)),
-        filled: true,
-        fillColor: enabled ? AppTheme.surfaceContainer.withValues(alpha: 0.5) : AppTheme.surfaceContainer.withValues(alpha: 0.2),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: AppTheme.darkAzure.withValues(alpha: 0.1)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: AppTheme.darkAzure.withValues(alpha: 0.15)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: AppTheme.primary, width: 2),
-        ),
-      ),
-    );
-  }
-
-  Widget _dropdownField<T>({
-    required T? value,
-    required List<T> items,
-    required ValueChanged<T?> onChanged,
-    String Function(T)? label,
-  }) {
-    return DropdownButtonFormField<T>(
-      initialValue: value,
-      isExpanded: true,
-      icon: const Icon(Icons.keyboard_arrow_down, color: AppTheme.darkAzure),
-      style: GoogleFonts.roboto(fontSize: 15, color: AppTheme.onSurface),
-      decoration: InputDecoration(
-        filled: true,
-        fillColor: AppTheme.surfaceContainer.withValues(alpha: 0.5),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: AppTheme.darkAzure.withValues(alpha: 0.1)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: AppTheme.darkAzure.withValues(alpha: 0.15)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: AppTheme.primary, width: 2),
-        ),
-      ),
-      items: items
-          .map((e) => DropdownMenuItem<T>(
-                value: e,
-                child: Text(label?.call(e) ?? e.toString(),
-                    style: GoogleFonts.roboto(color: AppTheme.onSurface)),
-              ))
-          .toList(),
-      onChanged: onChanged,
-    );
-  }
-
   Widget _yesNoToggle({required String? value, required ValueChanged<String> onChanged}) {
     Widget pill(String label, bool selected) {
       return InkWell(
@@ -847,126 +733,7 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
       ],
     );
   }
-
-  Widget _statTile(String label, String value) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceContainer.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.darkAzure.withValues(alpha: 0.15))
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _fieldLabel(label),
-          Text(
-            value,
-            style: GoogleFonts.robotoMono(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.onSurface,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _editableStatTile({
-    required String label, 
-    required TextEditingController controller,
-    String? hint,
-  }){
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceContainer.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.darkAzure.withValues(alpha: 0.15))
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _fieldLabel(label),
-          TextField(
-            controller: controller,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: GoogleFonts.robotoMono(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.onSurface 
-            ),
-            decoration: InputDecoration(
-              isDense: true,
-              filled: true,
-              fillColor: Colors.transparent,
-              contentPadding: EdgeInsets.zero,
-              border: InputBorder.none,
-              hintText: hint,
-              hintStyle: GoogleFonts.robotoMono(
-                fontSize: 22,
-                fontWeight: FontWeight.w400,
-                color: AppTheme.darkAzure.withValues(alpha: 0.3), 
-              )
-            ),
-          )
-        ],
-      ),
-    );
-  }
-
-  Widget _activityCard({
-    required IconData icon,
-    required String title,
-    required List<Widget> fields,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceContainer.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceContainerLowest,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(icon, color: AppTheme.primary, size: 22),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                title,
-                style: GoogleFonts.quicksand(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.onSurface,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              for (int i = 0; i < fields.length; i++) ...[
-                Expanded(child: fields[i]),
-                if (i < fields.length - 1) const SizedBox(width: 16),
-              ]
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --- Build the form sections ---
+  
   Widget _buildPersonalSection() {
     return _buildSectionCard(
       title: 'Personal Information',
@@ -977,22 +744,22 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _fieldLabel('PHONE NUMBER'),
-                _textField(_phone, type: TextInputType.phone),
+                FieldLabel(text: 'PHONE NUMBER'),
+                AppTextField(controller: _phone, type: TextInputType.phone, enabled: _userRole != UserRole.dietitian),
               ],
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _fieldLabel('EMAIL ADDRESS'),
-                _textField(_email, type: TextInputType.emailAddress),
+                FieldLabel(text: 'EMAIL ADDRESS'),
+                AppTextField(controller:  _email, type: TextInputType.emailAddress, enabled: _userRole != UserRole.dietitian),
               ],
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _fieldLabel('HOME ADDRESS'),
-                _textField(_address),
+                FieldLabel(text: 'HOME ADDRESS'),
+                AppTextField(controller: _address, enabled: _userRole != UserRole.dietitian),
               ],
             ),
           ]),
@@ -1001,49 +768,27 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _fieldLabel('GENDER'),
-                _dropdownField<String>(
+                FieldLabel(text: 'GENDER'),
+                DropdownField<String>(
                   value: _gender,
                   items: const ['Male', 'Female', 'Other', 'Prefer not to say'],
                   onChanged: (v) => setState(() => _gender = v),
+                  enabled: _userRole != UserRole.dietitian
                 ),
               ],
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _fieldLabel('DATE OF BIRTH'),
-                TextField(
-                  readOnly: true,
-                  controller: TextEditingController(text: _dob),
-                  onTap: () => _saveDate(context),
-                  decoration: InputDecoration(
-                    hintText: 'DD/MM/YYYY',
-                    suffixIcon: const Icon(Icons.calendar_today, size: 20),
-                    filled: true,
-                    fillColor: AppTheme.surfaceContainer.withValues(alpha: 0.5),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: AppTheme.darkAzure.withValues(alpha: 0.1)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: AppTheme.darkAzure.withValues(alpha: 0.15)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: AppTheme.primary, width: 2),
-                    ),
-                  ),
-                )
+                FieldLabel(text: 'DATE OF BIRTH'),
+                AppTextField(controller: _dob, onTap: () => _saveDate(context), enabled: _userRole != UserRole.dietitian)
               ],
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _fieldLabel('PROFESSION'),
-                _textField(_profession),
+                FieldLabel(text: 'PROFESSION'),
+                AppTextField(controller: _profession, enabled: _userRole != UserRole.dietitian),
               ],
             ),
           ]),
@@ -1063,30 +808,29 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
           Row(
             children: [
               Expanded(
-                child: _editableStatTile(
+                child: EditableStatTile(
                   label: 'WEIGHT (KG)',
                   controller: _weight,
-                  hint: '70',
+                  hint: '69',
                   )
                 ),
               const SizedBox(width: 16),
               Expanded(
-                child: _editableStatTile(
+                child: EditableStatTile(
                   label: 'HEIGHT (CM)', 
                   controller: _height,
-                  hint: '180',
+                  hint: _height.text.isEmpty ? '179' : _height.text,
                   )
                 ),
               const SizedBox(width: 16),
               Expanded(
-                child: _statTile('BODY MASS INDEX (BMI)', _bmi())),
+                child: StatTile(label: 'BODY MASS INDEX (BMI)', value: _bmi())),
               const SizedBox(width: 16),
               Expanded(
-                child: _statTile('Category', _bmiCategory())),
+                child: StatTile(label: 'Category',value: _bmiCategory())),
             ],
           ),
           const SizedBox(height: 24),
-          // Eating prefs + medical records
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1094,22 +838,27 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _fieldLabel('BLOOD GROUP'),
-                    _dropdownField<String>(
+                    FieldLabel(text: 'BLOOD GROUP'),
+                    DropdownField<String>(
                       value: _bloodGroup,
                       items: const ['A Positive', 'A Negative', 'B Positive', 'B Negative', 'O Positive', 'O Negative', 'AB Positive', 'AB Negative'],
                       onChanged: (v) => setState(() => _bloodGroup = v),
+                      enabled: _userRole != UserRole.dietitian
                     ),
                     const SizedBox(height: 16),
-                    _fieldLabel('LAST PERIOD DATE'),
-                    _textField(
-                      _lastPeriod, 
+                    FieldLabel(text: 'LAST PERIOD DATE'),
+                    AppTextField(
+                      controller: _lastPeriod, 
                       type: TextInputType.datetime,
-                      enabled: _gender == 'Female'
+                      enabled: _gender == 'Female' && _userRole != UserRole.dietitian
                     ),
                     const SizedBox(height: 16),
-                    _fieldLabel('CURRENT MEDICATION'),
-                    _textField(_medication, hint: 'List current medications...'),
+                    FieldLabel(text: 'CURRENT MEDICATION'),
+                    AppTextField(
+                      controller: _medication, 
+                      hint: 'List current medications...', 
+                      enabled: _userRole != UserRole.dietitian
+                    ),
                     const SizedBox(height: 16),
                   ],
                 ),
@@ -1119,30 +868,12 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _fieldLabel('MEDICAL RECORDS'),
-                    TextField(
-                      controller: _medicalRecords,
-                      maxLines: 7,
-                      style: GoogleFonts.roboto(fontSize: 15, color: AppTheme.onSurface),
-                      decoration: InputDecoration(
-                        hintText: 'Current health issues or medical conditions...',
-                        hintStyle: GoogleFonts.roboto(color: AppTheme.darkAzure.withValues(alpha: 0.4)),
-                        filled: true,
-                        fillColor: AppTheme.surfaceContainer.withValues(alpha: 0.5),
-                        contentPadding: const EdgeInsets.all(16),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: AppTheme.darkAzure.withValues(alpha: 0.1)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: AppTheme.darkAzure.withValues(alpha: 0.15)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: AppTheme.primary, width: 2),
-                        ),
-                      ),
+                    FieldLabel(text: 'MEDICAL RECORDS'),
+                    AppTextField(
+                      controller: _medicalRecords, 
+                      hint: 'Current medical issues or health complications...', 
+                      maxLines: 7, 
+                      enabled: _userRole != UserRole.dietitian
                     ),
                     const SizedBox(height: 12),
                     Align(
@@ -1167,21 +898,19 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
             ],
           ),
           const SizedBox(height: 16),
-
-          // Activity: Daily Walk + Regular Exercise
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: _activityCard(
+                child: ActivityCard(
                   icon: Icons.directions_walk,
                   title: 'Walks / Runs',
                   fields: [
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _fieldLabel('FREQUENCY (Days/Week)'),
-                        _dropdownField<String>(
+                        FieldLabel(text: 'FREQUENCY (Days/Week)'),
+                        DropdownField<String>(
                           value: _walkFreq, 
                           items: const ['None', '1 Day', '2 Days', '3 Days', '4 Days', '5 Days', '6 Days', '7 Days'], 
                           onChanged: (v) => setState(() => _walkFreq = v)
@@ -1191,8 +920,8 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _fieldLabel('DURATION (Mins)'),
-                        _textField(_walkDuration),
+                        FieldLabel(text: 'DURATION (Mins)'),
+                        AppTextField(controller: _walkDuration, enabled: _userRole != UserRole.dietitian),
                       ],
                     ),
                   ],
@@ -1200,15 +929,15 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: _activityCard(
+                child: ActivityCard(
                   icon: Icons.fitness_center,
                   title: 'Exercise',
                   fields: [
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _fieldLabel('FREQUENCY (Days/Week)'),
-                        _dropdownField<String>(
+                        FieldLabel(text: 'FREQUENCY (Days/Week)'),
+                        DropdownField<String>(
                           value: _exerciseFreq, 
                           items: const ['None', '1 Day', '2 Days', '3 Days', '4 Days', '5 Days', '6 Days', '7 Days'], 
                           onChanged: (v) => setState(() => _exerciseFreq = v)
@@ -1218,10 +947,10 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _fieldLabel('TYPE'),
-                        _dropdownField<String>(
+                        FieldLabel(text: 'TYPE'),
+                        DropdownField<String>(
                           value: _exerciseType, 
-                          items: const ['None', 'Light', 'Moderate', 'Extensive'], 
+                          items: const ['None', 'Light (10 to 30 Mins.)', 'Moderate (30 to 60 Mins.)', 'Extensive (90+ Mins.)'], 
                           onChanged: (v) => setState(() => _exerciseType = v)
                         ),
                       ],
@@ -1232,7 +961,6 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
             ],
           ),
           const SizedBox(height: 16),
-
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1277,10 +1005,10 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      _fieldLabel('FREQUENCY (Cigarette/Day)'),
-                      _textField(
-                        _smokerFreq,
-                        enabled: _smoker == 'Yes'
+                      FieldLabel(text: 'FREQUENCY (Cigarette/Day)'),
+                      AppTextField(
+                        controller: _smokerFreq,
+                        enabled: _smoker == 'Yes' && _userRole != UserRole.dietitian
                       ),
                     ],
                   ),
@@ -1328,10 +1056,10 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      _fieldLabel('FREQUENCY (Days/Week)'),
-                      _textField(
-                        _drinkerFreq,
-                        enabled: _drinker == 'Yes'
+                      FieldLabel(text: 'FREQUENCY (Days/Week)'),
+                      AppTextField(
+                        controller: _drinkerFreq,
+                        enabled: _drinker == 'Yes' && _userRole != UserRole.dietitian
                       ),
                     ],
                   ),
@@ -1358,18 +1086,18 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _fieldLabel('EATING ORIENTATION'),
-                    _dropdownField<String>(
+                    FieldLabel(text: 'EATING ORIENTATION'),
+                    DropdownField<String>(
                       value: _foodOrientation, 
-                      items: const ['Vegetarian', 'Non-Vegetarian', 'Egg-itarian', 'Jain'], 
+                      items: const ['Vegetarian', 'Vegan', 'Non-Vegetarian', 'Egg-itarian', 'Jain'], 
                       onChanged: (v) => setState(() => _foodOrientation = v)
                     ),
                     const SizedBox(height: 16),
-                    _fieldLabel('FOOD PREFERENCES'),
-                    _textField(_foodPrefs),
+                    FieldLabel(text: 'FOOD PREFERENCES'),
+                    AppTextField(controller: _foodPrefs, enabled: _userRole != UserRole.dietitian),
                     const SizedBox(height: 16),
-                    _fieldLabel('FOOD EXCLUSIONS / ALLERGIES'),
-                    _textField(_foodExclusions),
+                    FieldLabel(text: 'FOOD EXCLUSIONS / ALLERGIES'),
+                    AppTextField(controller: _foodExclusions, enabled: _userRole != UserRole.dietitian),
                   ],
                 ),
               ),
@@ -1378,14 +1106,14 @@ class _ClientOnboardingPageState extends State<ClientOnboardingPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _fieldLabel('MAX WEIGHT (TILL DATE)'),
-                    _textField(_maxWeight),
+                    FieldLabel(text: 'MAX WEIGHT (TILL DATE)'),
+                    AppTextField(controller: _maxWeight, enabled: _userRole != UserRole.dietitian),
                     const SizedBox(height: 16),
-                    _fieldLabel('MIN WEIGHT (TILL DATE)'),
-                    _textField(_minWeight),
+                    FieldLabel(text: 'MIN WEIGHT (TILL DATE)'),
+                    AppTextField(controller: _minWeight, enabled: _userRole != UserRole.dietitian),
                     const SizedBox(height: 16),
-                    _fieldLabel('PLATEU WEIGHT'),
-                    _textField(_plateuWeight),
+                    FieldLabel(text: 'PLATEU WEIGHT'),
+                    AppTextField(controller: _plateuWeight, enabled: _userRole != UserRole.dietitian),
                   ],
                 )
               )

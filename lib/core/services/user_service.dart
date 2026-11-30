@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:diet_cure/core/models/app_user.dart';
+import 'package:diet_cure/core/services/onboarding_service.dart';
 
 class ClientsPage {
   final List<AppUser> clients;
@@ -68,7 +69,15 @@ class UserService {
   Future<AppUser?> fetchByUid(String uid) async{
     final doc = await _db.collection(_collection).doc(uid).get();
     if(!doc.exists) return null;
-    return AppUser.fromFirestore(doc.data()!, uid);
+
+    final user = AppUser.fromFirestore(doc.data()!, uid);
+
+    final results = await OnboardingService().loadAll(uid);
+
+    return user.copyWith(
+      healthInfo: results.health,
+      dietaryInfo: results.dietary
+    );
   }
 
   Future<AppUser?> fetchByEmail(String email) async{

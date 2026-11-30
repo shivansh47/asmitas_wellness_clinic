@@ -1,4 +1,5 @@
 import 'package:diet_cure/core/providers/auth_provider.dart';
+import 'package:diet_cure/core/router/app_router.dart';
 import 'package:diet_cure/core/router/auth_wrapper.dart';
 import 'package:diet_cure/firebase/firebase_options.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -24,8 +25,11 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      home: const AuthWrapper(),
+    return MaterialApp.router(
+      routerConfig: AppRouter.router(context),
+      title: "Asmita's Wellness Clinic",
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(),
     );
   }
 }

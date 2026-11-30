@@ -9,7 +9,15 @@ class AppUser {
   final String? email;
   final String? phoneNumber;
   final String? photoUrl;
+  final String? dob;
+  final String? profession;
+  final String? address;
+  final String? gender;
   final UserRole role;
+
+  final Map<String, dynamic>? personalInfo;
+  final Map<String, dynamic>? healthInfo;
+  final Map<String, dynamic>? dietaryInfo;
 
   AppUser({
     required this.uid,
@@ -19,7 +27,48 @@ class AppUser {
     this.email,
     this.phoneNumber,
     this.photoUrl,
+    this.dob,
+    this.profession,
+    this.address,
+    this.gender,
+    this.personalInfo,
+    this.healthInfo,
+    this.dietaryInfo
   });
+
+  AppUser copyWith({
+    String? uid,
+    String? clientID,
+    String? displayName,
+    String? email,
+    String? phoneNumber,
+    String? photoUrl,
+    String? dob,
+    String? profession,
+    String? address,
+    String? gender,
+    UserRole? role,
+    Map<String, dynamic>? personalInfo,
+    Map<String, dynamic>? healthInfo,
+    Map<String, dynamic>? dietaryInfo,
+  }) {
+    return AppUser(
+      uid: uid ?? this.uid,
+      clientID: clientID ?? this.clientID,
+      displayName: displayName ?? this.displayName,
+      email: email ?? this.email,
+      phoneNumber: phoneNumber ?? this.phoneNumber,
+      photoUrl: photoUrl ?? this.photoUrl,
+      dob: dob ?? this.dob,
+      profession: profession ?? this.profession,
+      address: address ?? this.address,
+      gender: gender ?? this.gender,
+      role: role ?? this.role,
+      personalInfo: personalInfo ?? this.personalInfo,
+      healthInfo: healthInfo ?? this.healthInfo,
+      dietaryInfo: dietaryInfo ?? this.dietaryInfo,
+    );
+  }
 
   factory AppUser.fromFirestore(Map<String, dynamic> data, String uid){
     return AppUser(
@@ -33,6 +82,13 @@ class AppUser {
       phoneNumber: data['phoneNumber'],
       photoUrl: data['photoUrl'],
       clientID: data['clientID'],
+      dob: data['dob'],
+      address: data['address'],
+      gender: data['gender'],
+      profession: data['profession'],
+      personalInfo: data['personal'],
+      healthInfo: data['health'],
+      dietaryInfo: data['dietary']
     );
   }
 
@@ -48,7 +104,14 @@ class AppUser {
       email: data['email'],
       phoneNumber: data['phoneNumber'],
       photoUrl: data['photoUrl'],
-      clientID: data['clientID']
+      clientID: data['clientID'],
+      dob: data['dob'],
+      address: data['address'],
+      gender: data['gender'],
+      profession: data['profession'],
+      personalInfo: data['personal'],
+      healthInfo: data['health'],
+      dietaryInfo: data['dietary']
     );
   }
 
